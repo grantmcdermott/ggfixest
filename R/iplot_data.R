@@ -139,17 +139,13 @@ iplot_data = function(
       ## iplot automatically jitters the x-axis positions of the different models
       ## within a fixest_multi object. We'll leave that up to ggplot2, so let's
       ## replace with the "absolute" x-axis positions.
-      d = do.call(
-          "rbind",
-          lapply(
-              split(d, d$id),
-              function(dat) {
-                  dat$x = p$lab
-                  return(dat)
-              }
-          )
-      )
+      if (is.numeric(p$labels)) {
+          d$x = d$estimate_names
+      } else {
+          d$x = factor(d$estimate_names, levels = unique(as.character(p$labels)))
+      }
 
+      d = d[order(d$id), ]
       d = merge(d, meta, on = "id")
       d$id = factor(d$id, labels = gsub("sample\\.var: \\w+; ", "", names(object))) ## again, don't need sample.var
 

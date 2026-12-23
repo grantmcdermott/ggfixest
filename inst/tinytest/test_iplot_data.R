@@ -73,3 +73,65 @@ for (col in c("estimate", "ci_low", "ci_high", "estimate_names",
 	expect_equivalent(iplot_data_est[[col]], iplot_data_est_known[[col]], tolerance = tol)
 	expect_equivalent(iplot_data_est_log[[col]], iplot_data_est_log_known[[col]], tolerance = tol)
 }
+
+#
+# fixest_multi with differing coefficient sets across models (issue #70) ----
+
+est_absorbed = fixest::feols(
+	Sepal.Length ~ 0 + Sepal.Width + Species | sw0(Species),
+	iris
+)
+d_absorbed = iplot_data(est_absorbed, .internal.only.i = FALSE)
+expect_equal(nrow(d_absorbed), 5L)
+expect_equal(as.character(d_absorbed$x), d_absorbed$estimate_names)
+expect_equal(
+	levels(d_absorbed$x),
+	c("Sepal.Width", "Speciessetosa", "Speciesversicolor", "Speciesvirginica")
+)
+
+p_absorbed = ggcoefplot(est_absorbed)
+expect_true(inherits(p_absorbed, "ggplot"))
+b_absorbed = ggplot2::ggplot_build(p_absorbed)
+expect_equal(nrow(b_absorbed$data[[2]]), 5L)
+expect_equal(as.numeric(b_absorbed$data[[2]]$x), c(0.9, 1.1, 2, 3, 4))
+
+p_absorbed_facet = ggcoefplot(est_absorbed, multi_style = "facet")
+expect_true(inherits(p_absorbed_facet, "ggplot"))
+expect_equal(length(ggplot2::ggplot_build(p_absorbed_facet)$layout$panel_params), 2L)
+
+est_csw = fixest::feols(mpg ~ csw(disp, qsec) + i(vs, drat), mtcars)
+p_csw = ggcoefplot(est_csw)
+expect_true(inherits(p_csw, "ggplot"))
+expect_equal(nrow(ggplot2::ggplot_build(p_csw)$data[[2]]), 9L)
+
+est_csw0 = fixest::feols(mpg ~ csw0(disp, qsec) + i(vs, drat), mtcars)
+p_csw0 = ggcoefplot(est_csw0)
+expect_true(inherits(p_csw0, "ggplot"))
+expect_equal(
+	ggplot2::ggplot_build(p_csw0)$layout$panel_params[[1]]$x$get_labels(),
+	c("Constant", "disp", "qsec", "0", "1")
+)
+
+est_sw0_covs = fixest::feols(
+	Sepal.Length ~ 0 + Sepal.Width + Petal.Width + Petal.Length + Species | sw0(Species),
+	iris
+)
+d_sw0_covs = iplot_data(est_sw0_covs, .internal.only.i = FALSE)
+expect_equal(
+	unname(split(d_sw0_covs$estimate_names, d_sw0_covs$id)),
+	list(
+		c("Sepal.Width", "Petal.Width", "Petal.Length", "Speciessetosa", "Speciesversicolor", "Speciesvirginica"),
+		c("Sepal.Width", "Petal.Width", "Petal.Length")
+	)
+)
+
+est_sw0_num = fixest::feols(
+	y ~ x1 + i(period, treat, 5) | sw0(period, id),
+	base_did
+)
+d_sw0_num = iplot_data(est_sw0_num)
+expect_equal(
+	unname(split(d_sw0_num$estimate_names, d_sw0_num$id)),
+	list(1:10, 1:10, 1:10)
+)
+
